@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Motor Module Programmer/Tester Dashboard</title>
+    <style>
+        :root {
+            --bg-color: #121214;
+            --card-bg: #1e1e24;
+            --text-main: #f0f0f5;
+            --text-muted: #a0a0aa;
+            --pass-color: #22c55e;
+            --fail-color: #ef4444;
+            --warn-color: #eab308;
+            --border-color: #3f3f46;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            padding: 20px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 25px;
+        }
+
+        .btn {
+            background-color: #3b82f6;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn:hover { background-color: #2563eb; }
+        .btn.disconnect { background-color: var(--fail-color); }
+        .btn.disconnect:hover { background-color: #dc2626; }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3);
+            border: 1px solid var(--border-color);
+        }
+
+        .card-title {
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            color: var(--text-main);
+            border-bottom: 1px solid #333;
+            padding-bottom: 5px;
+        }
+
+        .test-item {
+            margin-bottom: 18px;
+        }
+
+        .test-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            margin-bottom: 4px;
+        }
+        .test-name { font-weight: 500; }
+        .test-status { font-weight: bold; text-transform: uppercase; }
+        .status-pass { color: var(--pass-color); }
+        .status-fail { color: var(--fail-color); }
+
+        /* Gauge / Progress Track */
+        .gauge-track {
+            background-color: #2d2d34;
+            height: 24px;
+            border-radius: 4px;
+            position: relative;
+            overflow: hidden;
+            border: 1px solid #444;
+        }
+
+        .gauge-fill {
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s ease, background-color 0.3s;
+        }
+
+        /* Marker zones inside gauge */
+        .target-marker {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background-color: #ffffff;
+            box-shadow: 0 0 4px #fff;
+            z-index: 2;
+        }
+
+        .range-zone {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            background-color: rgba(255, 255, 255, 0.07);
+            border-left: 1px dashed rgba(255,255,255,0.3);
+            border-right: 1px dashed rgba(255,255,255,0.3);
+            z-index: 1;
+        }
+
+        .value-label {
+            position: absolute;
+            right: 8px;
+            top: 2px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+            z-index: 3;
+        }
+
+        #raw-log {
+            margin-top: 30px;
+            background-color: #000;
+            color: #00ff00;
+            font-family: monospace;
+            padding: 15px;
+            border-radius: 6px;
+            height: 150px;
+            overflow-y: auto;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div>
+            <h1>Motor Module Testing Metrics</h1>
+            <p style="color: var(--text-muted); font-size: 0.9rem;">Real-time target tolerances vs actual readings</p>
+        </div>
+        <div>
+            <select id="baudrate" class="btn" style="background:#2d2d34; margin-right:10px; width:auto;">
+                <option value="115200">115200 Baud</option>
+                <option value="9600">9600 Baud</option>
+            </select>
+            <button id="connect-btn" class="btn">Connect to Programmer</button>
+        </div>
+    </header>
+
+    <main class="dashboard-grid" id="dashboard">
+        <!-- Cards will dynamically generate here when serial data structuralizes them -->
+        <div style="color: var(--text-muted); grid-column: 1/-1; text-align: center; padding: 40px;">
+            Awaiting device connection and stream output...
+        </div>
+    </main>
+
+    <h3 style="margin-top: 30px; margin-bottom: 10px;">Raw Serial Console</h3>
+    <div id="raw-log"></div>
+
+    <script>
+        // CONFIGURATION LIMITS (Matching your ESP32 testing setup)
+        const CONFIG = {
+            motor: {
+                target_40: 1700,
+                target_90: 3600,
+                range: 500,
+                max_scale: 4500 // Max limit for visual bar scale
+            },
+            servo: {
+                target_60: 1157,
+                target_120: 1795,
+                range: 150,
+                max_scale: 2300
+            }
+        };
+
+        let port;
+        let reader;
+        let inputBuffer = "";
+        const componentsData = {};
+
+        const connectBtn = document.getElementById('connect-btn');
+        const baudSelect = document.getElementById('baudrate');
+        const dashboard = document.getElementById('dashboard');
+        const rawLog = document.getElementById('raw-log');
+
+        connectBtn.addEventListener('click', async () => {
+            if (port) {
+                // Disconnect
+                if (reader) {
+                    await reader.cancel();
+                    reader.releaseLock();
+                }
+                await port.close();
+                port = null;
+                connectBtn.textContent = "Connect to Programmer";
+                connectBtn.classList.remove('disconnect');
+                logToConsole("Disconnected.");
+                return;
+            }
+
+            try {
+                port = await navigator.serial.requestPort();
+                await port.open({ baudRate: parseInt(baudSelect.value) });
+                connectBtn.textContent = "Disconnect";
+                connectBtn.classList.add('disconnect');
+                logToConsole("Connected to Serial Port successfully. Listening...");
+                
+                // Clear initial placeholder grid layout
+                if(Object.keys(componentsData).length === 0) dashboard.innerHTML = "";
+
+                readSerialStream();
+            } catch (err) {
+                console.error(err);
+                alert("Failed to open serial port: " + err.message);
+            }
+        });
+
+        async function readSerialStream() {
+            const textDecoder = new TextDecoderStream();
+            const readableStreamClosed = port.readable.pipeTo(textDecoder.writable);
+            reader = textDecoder.readable.getReader();
+
+            try {
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    if (value) {
+                        inputBuffer += value;
+                        processBuffer();
+                    }
+                }
+            } catch (error) {
+                logToConsole("Error reading data: " + error);
+            } finally {
+                reader.releaseLock();
+            }
+        }
+
+        function processBuffer() {
+            let lines = inputBuffer.split("\n");
+            // Keep the last incomplete line inside the buffer
+            inputBuffer = lines.pop(); 
+
+            for (let line of lines) {
+                line = line.trim();
+                if (!line) continue;
+                logToConsole(line);
+                parseLine(line);
+            }
+        }
+
+        function logToConsole(msg) {
+            rawLog.textContent += msg + "\n";
+            rawLog.scrollTop = rawLog.scrollHeight;
+        }
+
+        function parseLine(line) {
+            // Regex patterns matching your output structure
+            // e.g., "Motor 1, +40%: pass: 0    1407" OR "Motor 1, -40%: FAIL: 1151   0"
+            const motorRegex = /^(Motor\s+\d+),\s+([+-]?\d+%\s*|Stop):\s*(pass|FAIL):\s*(\d+)\s+(\d+)/i;
+            // e.g., "Servo 1,  60 deg.: pass: 1150"
+            const servoRegex = /^(Servo\s+\d+),\s*([^:]+):\s*(pass|FAIL):\s*(\d+)/i;
+
+            if (motorRegex.test(line)) {
+                const match = line.match(motorRegex);
+                const device = match[1];      // e.g., "Motor 1"
+                const subtest = match[2].trim(); // e.g., "+40%"
+                const isPass = match[3].toLowerCase() === 'pass';
+                const val1 = parseInt(match[4]);
+                const val2 = parseInt(match[5]);
+                
+                // For motors, find the value that isn't zero, or 0 if it's "Stop"
+                const actualValue = (val1 !== 0) ? val1 : val2; 
+                
+                updateComponentMetrics(device, subtest, 'motor', actualValue, isPass);
+            } else if (servoRegex.test(line)) {
+                const match = line.match(servoRegex);
+                const device = match[1];      // e.g., "Servo 1"
+                const subtest = match[2].trim(); // e.g., "60 deg." or "detached"
+                const isPass = match[3].toLowerCase() === 'pass';
+                const actualValue = parseInt(match[4]);
+
+                updateComponentMetrics(device, subtest, 'servo', actualValue, isPass);
+            }
+        }
+
+        function updateComponentMetrics(device, subtest, type, value, isPass) {
+            const key = device.replace(/\s+/g, '-').toLowerCase();
+            let cardElement = document.getElementById(key);
+
+            // If card doesn't exist UI-side yet, build its layout container
+            if (!cardElement) {
+                cardElement = document.createElement('div');
+                cardElement.id = key;
+                cardElement.className = 'card';
+                cardElement.innerHTML = `<div class="card-title">${device}</div><div class="subtests-container"></div>`;
+                dashboard.appendChild(cardElement);
+                componentsData[key] = {};
+            }
+
+            const container = cardElement.querySelector('.subtests-container');
+            const subtestKey = subtest.replace(/[\s%.]+/g, '-').toLowerCase();
+            let testRow = document.getElementById(`${key}-${subtestKey}`);
+
+            // Pull config definitions
+            let target = 0;
+            let range = 0;
+            let maxScale = 100;
+            let skipGauge = false;
+
+            if (type === 'motor') {
+                maxScale = CONFIG.motor.max_scale;
+                range = CONFIG.motor.range;
+                if (subtest.includes('40')) target = CONFIG.motor.target_40;
+                else if (subtest.includes('90')) target = CONFIG.motor.target_90;
+                else skipGauge = true; // "Stop" commands drop target/range visualizations
+            } else {
+                maxScale = CONFIG.servo.max_scale;
+                range = CONFIG.servo.range;
+                if (subtest.includes('60')) target = CONFIG.servo.target_60;
+                else if (subtest.includes('120')) target = CONFIG.servo.target_120;
+                else skipGauge = true; // "detached" tests don't have true center range
+            }
+
+            // Determine near-miss zones dynamically
+            // Warning zone setup if you are within 10% of falling outside the acceptable range bounds
+            let statusColorClass = isPass ? 'status-pass' : 'status-fail';
+            let barColor = isPass ? 'var(--pass-color)' : 'var(--fail-color)';
+            
+            if (isPass && !skipGauge) {
+                const distance = Math.abs(value - target);
+                const warningThreshold = range * 0.90; // Top 10% of the margin boundary
+                if (distance >= warningThreshold) {
+                    barColor = 'var(--warn-color)';
+                }
+            }
+
+            const fillPercent = Math.min((value / maxScale) * 100, 100);
+            const targetPercent = (target / maxScale) * 100;
+            const minRangePercent = Math.max(((target - range) / maxScale) * 100, 0);
+            const maxRangePercent = Math.min(((target + range) / maxScale) * 100, 100);
+
+            const innerHTMLContent = `
+                <div class="test-meta">
+                    <span class="test-name">${subtest}</span>
+                    <span class="test-status ${statusColorClass}">${isPass ? 'Pass' : 'Fail'}</span>
+                </div>
+                <div class="gauge-track">
+                    <div class="gauge-fill" style="width: ${fillPercent}%; background-color: ${barColor};"></div>
+                    ${!skipGauge ? `
+                        <div class="range-zone" style="left: ${minRangePercent}%; right: ${100 - maxRangePercent}%;"></div>
+                        <div class="target-marker" style="left: ${targetPercent}%;"></div>
+                    ` : ''}
+                    <div class="value-label">${value}</div>
+                </div>
+            `;
+
+            if (!testRow) {
+                testRow = document.createElement('div');
+                testRow.id = `${key}-${subtestKey}`;
+                testRow.className = 'test-item';
+                container.appendChild(testRow);
+            }
+            testRow.innerHTML = innerHTMLContent;
+        }
+    </script>
+</body>
+</html>
