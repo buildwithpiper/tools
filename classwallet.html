@@ -539,7 +539,7 @@
             <a 
             id="shopify-orders-link"
             class="px-4 py-2 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition cursor-pointer"
-            href="https://admin.shopify.com/store/piper-llc/orders?query=tag%3A%22ClassWallet%22%20AND%20created_at%3A%3E%3D2026-12-01%20AND%20created_at%3A%3C%3D2026-12-31" target="_blank">Open ClassWallet orders for <span>MONTH</span> in Shopify</span>
+            href="https://admin.shopify.com/store/piper-llc/orders?query=tag%3A%22ClassWallet%22" target="_blank">Open ClassWallet orders for <span id="link-date">MONTH</span> in Shopify</span>
             </a>
             <p class="text-sm text-slate-500 max-w-md mx-auto mb-5" style="margin-top:1rem">
                 Then, click <b>Export</b>, select <b>Plain SVG</b>, then click <b>Export Orders</b>.
@@ -709,7 +709,7 @@
                 return isNaN(fallback.getTime()) ? null : fallback;
             }
 
-            const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            window.MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
             /**
              * Format Date as D-Mmm (e.g., 21-Dec) for the Summary Grid.
@@ -1288,8 +1288,8 @@ Email POs to sales@playpiper.com</div>
 
             discountInput.addEventListener("input", renderReport);
             discountTotalCheckbox.addEventListener("change", renderReport);
-            loadSampleBtn.addEventListener("click", loadSampleData);
-            emptyLoadSampleBtn.addEventListener("click", loadSampleData);
+            //loadSampleBtn.addEventListener("click", loadSampleData);
+            //emptyLoadSampleBtn.addEventListener("click", loadSampleData);
             clearBtn.addEventListener("click", () => {
                 parsedOrders = [];
                 hideMessage();
@@ -1308,6 +1308,7 @@ Email POs to sales@playpiper.com</div>
         const isLeapYear = (year) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
         const ldotm = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][lastMonth - 1];
 
+        document.getElementById('link-date').textContent = MONTHS_SHORT[lastMonth - 1] + " " + currentYear;
         document.getElementById('shopify-orders-link').href += `%20AND%20created_at%3A%3E%3D${currentYear}-${lastMonth}-01%20AND%20created_at%3A%3C%3D${currentYear}-${lastMonth}-${ldotm}`;
 
     </script>
