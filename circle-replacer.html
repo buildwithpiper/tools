@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SVG Circle & Hardware Fixer</title>
+  <style>
+    :root {
+        --primary: #2563eb;
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --text: #1e293b;
+        --accent: #10b981;
+    }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      max-width: 900px;
+      margin: 40px auto;
+      padding: 20px;
+      line-height: 1.5;
+    }
+    .card {
+      background: var(--card);
+      padding: 32px;
+      border-radius: 16px;
+      box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+      border: 1px solid #e2e8f0;
+    }
+    h2 { margin-top: 0; color: var(--primary); }
+    .warning {
+        background: #fffbeb;
+        border-left: 4px solid #f59e0b;
+        padding: 12px;
+        margin-bottom: 20px;
+        font-size: 0.9em;
+    }
+    button {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 14px 28px;
+      font-size: 16px;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    button:hover { background: #1d4ed8; transform: translateY(-1px); }
+    button:active { transform: translateY(0); }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+    #log {
+      margin-top: 24px;
+      background: #0f172a;
+      color: #38bdf8;
+      font-family: 'Cascadia Code', 'Fira Code', monospace;
+      padding: 20px;
+      border-radius: 8px;
+      max-height: 450px;
+      overflow-y: auto;
+      font-size: 13px;
+      border: 1px solid #334155;
+    }
+    .log-entry { margin-bottom: 4px; border-bottom: 1px solid #1e293b; padding-bottom: 2px; }
+    .error { color: #f87171; }
+    .success { color: var(--accent); }
+    .highlight { color: #fbbf24; }
+    .stats {
+      margin-top: 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+    }
+    .stat-box {
+        background: #f1f5f9;
+        padding: 12px;
+        border-radius: 8px;
+        text-align: center;
+    }
+    .stat-val { display: block; font-size: 1.5em; font-weight: bold; color: var(--primary); }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h2>SVG Hardware & Circle Processor</h2>
+    <div class="warning">
+        <strong>⚠️ Warning:</strong> This will <strong>overwrite</strong> original files in the selected folder. Ensure you have a backup before proceeding.
+    </div>
+    
+    <p>This tool performs two actions:
+        <ol>
+            <li>Converts <code>&lt;path&gt;</code> circles to <code>&lt;circle&gt;</code> elements.</li>
+            <li>Identifies holes (radius 7 ± 0.25) in "Interior Cut" layers and adds a Green R9 circle to a "Hardware" layer.</li>
+        </ol>
+    </p>
+    
+    <button id="btn-browse">🚀 Select Folder & Overwrite Files</button>
+
+    <div class="stats">
+        <div class="stat-box">Files<span id="stat-files" class="stat-val">0</span></div>
+        <div class="stat-box">Converted<span id="stat-conv" class="stat-val">0</span></div>
+        <div class="stat-box">Hardware Added<span id="stat-hw" class="stat-val">0</span></div>
+    </div>
+
+    <div id="log">Logs will appear here...</div>
+  </div>
+
+  <div id="sandbox" style="position: absolute; visibility: hidden; width: 0; height: 0; overflow: hidden;"></div>
+
+  <script>
+    const btnBrowse = document.getElementById('btn-browse');
+    const logEl = document.getElementById('log');
+    const sandbox = document.getElementById('sandbox');
+    
+    const sFiles = document.getElementById('stat-files');
+    const sConv = document.getElementById('stat-conv');
+    const sHw = document.getElementById('stat-hw');
+
+    const INKSCAPE_NS = "http://www.inkscape.org/namespaces/inkscape";
+
+    function log(text, type = '') {
+      const entry = document.createElement('div');
+      entry.className = `log-entry ${type}`;
+      entry.innerText = `[${new Date().toLocaleTimeString()}] ${text}`;
+      logEl.appendChild(entry);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    btnBrowse.addEventListener('click', async () => {
+      try {
+        const directoryHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+        
+        btnBrowse.disabled = true;
+        logEl.innerHTML = '';
+        log(`Started processing folder: ${directoryHandle.name}`, 'highlight');
+        
+        let counts = { files: 0, conv: 0, hw: 0 };
+
+        for await (const entry of directoryHandle.values()) {
+          if (entry.kind === 'file' && entry.name.toLowerCase().endsWith('.svg')) {
+            const file = await entry.getFile();
+            const svgText = await file.text();
+            
+            const result = processSvg(svgText);
+            
+            if (result.modified) {
+              // OVERWRITE: Get the same file handle with create: true
+              const writable = await entry.createWritable();
+              await writable.write(result.xml);
+              await writable.close();
+              
+              log(`Updated: ${entry.name} (${result.hwCount} hardware marks added)`, 'success');
+              counts.conv += result.convCount;
+              counts.hw += result.hwCount;
+            } else {
+              log(`No changes needed for ${entry.name}`);
+            }
+            counts.files++;
+            updateStats(counts);
+          }
+        }
+        log('Done! All files processed.', 'highlight');
+
+      } catch (err) {
+        if (err.name !== 'AbortError') log(err.message, 'error');
+      } finally {
+        btnBrowse.disabled = false;
+      }
+    });
+
+    function updateStats(c) {
+        sFiles.innerText = c.files;
+        sConv.innerText = c.convCount || c.conv;
+        sHw.innerText = c.hwCount || c.hw;
+    }
+
+    function processSvg(svgString) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(svgString, "image/svg+xml");
+      const svg = doc.documentElement;
+      sandbox.appendChild(svg);
+
+      let modified = false;
+      let convCount = 0;
+      let hwCount = 0;
+
+      // 1. Path to Circle Conversion
+      const paths = svg.querySelectorAll("path");
+      paths.forEach(path => {
+        const bbox = path.getBBox();
+        if (bbox.width === 0 || bbox.height === 0) return;
+        
+        const avgSize = (bbox.width + bbox.height) / 2;
+        if (Math.abs(bbox.width - bbox.height) / avgSize > 0.01) return;
+
+        const r = avgSize / 2;
+        const cx = bbox.x + bbox.width / 2;
+        const cy = bbox.y + bbox.height / 2;
+        const totalLen = path.getTotalLength();
+        
+        let isCircle = true;
+        for (let i = 0; i <= 8; i++) {
+          const p = path.getPointAtLength((totalLen * i) / 8);
+          if (Math.abs(Math.hypot(p.x - cx, p.y - cy) - r) / r > 0.01) {
+            isCircle = false; break;
+          }
+        }
+
+        if (isCircle) {
+          const circle = doc.createElementNS("http://www.w3.org/2000/svg", "circle");
+          circle.setAttribute("cx", cx.toFixed(3));
+          circle.setAttribute("cy", cy.toFixed(3));
+          circle.setAttribute("r", r.toFixed(3));
+          for (const attr of path.attributes) {
+            if (attr.name !== "d") circle.setAttribute(attr.name, attr.value);
+          }
+          path.parentNode.replaceChild(circle, path);
+          modified = true;
+          convCount++;
+        }
+      });
+
+      // 2. Hardware Logic
+      let hardwareLayer = Array.from(svg.querySelectorAll("g")).find(g => 
+        g.getAttribute("inkscape:label") === "Hardware" || 
+        g.getAttributeNS(INKSCAPE_NS, "label") === "Hardware"
+      );
+
+      const circles = svg.querySelectorAll("circle");
+      circles.forEach(c => {
+        const r = parseFloat(c.getAttribute("r"));
+        if (r >= 6.75 && r <= 7.25) {
+          const parent = c.closest("g");
+          const label = parent ? (parent.getAttribute("inkscape:label") || parent.getAttributeNS(INKSCAPE_NS, "label")) : null;
+
+          if (label === "Interior Cut") {
+            if (!hardwareLayer) {
+              hardwareLayer = doc.createElementNS("http://www.w3.org/2000/svg", "g");
+              hardwareLayer.setAttributeNS(INKSCAPE_NS, "inkscape:groupmode", "layer");
+              hardwareLayer.setAttributeNS(INKSCAPE_NS, "inkscape:label", "Hardware");
+              hardwareLayer.setAttribute("id", "hdl-" + Math.random().toString(36).substr(2, 5));
+              // Copy parent attributes (transforms, styles)
+              for (const a of parent.attributes) {
+                if (a.name !== "id" && !a.name.includes("label")) hardwareLayer.setAttribute(a.name, a.value);
+              }
+              svg.appendChild(hardwareLayer);
+            }
+
+            const hwC = doc.createElementNS("http://www.w3.org/2000/svg", "circle");
+            hwC.setAttribute("cx", c.getAttribute("cx"));
+            hwC.setAttribute("cy", c.getAttribute("cy"));
+            hwC.setAttribute("r", "9");
+            hwC.setAttribute("style", "stroke:#0f0;stroke-width:2;fill:none;")
+            //hwC.setAttribute("stroke", "#0f0");
+            //hwC.setAttribute("stroke-width", "2");
+            //hwC.setAttribute("fill", "none");
+            if (c.hasAttribute("transform")) hwC.setAttribute("transform", c.getAttribute("transform"));
+
+            hardwareLayer.appendChild(hwC);
+            modified = true;
+            hwCount++;
+          }
+        }
+      });
+
+      const xml = new XMLSerializer().serializeToString(svg);
+      sandbox.removeChild(svg);
+      return { xml, modified, convCount, hwCount };
+    }
+  </script>
+</body>
+</html>

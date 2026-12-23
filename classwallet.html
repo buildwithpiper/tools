@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Play Piper — ClassWallet Orders Report Generator</title>
+    <!-- Tailwind CSS for the Control Panel and UI shell -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapiscom/css2?family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Base Typography & Screen Layout */
+        :root {
+            --paper-bg: #ffffff;
+            --app-bg: #f1f5f9;
+            --border-color: #e2e8f0;
+            --text-dark: #0f172a;
+            --text-muted: #475569;
+        }
+
+        body {
+            font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--app-bg);
+            color: var(--text-dark);
+            margin: 0;
+            padding: 0;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Screen Preview Paper Sheet Styling */
+        .report-container {
+            max-width: 8.5in;
+            margin: 0 auto 3rem auto;
+            padding: 0 1rem;
+        }
+
+        .sheet {
+            background: var(--paper-bg);
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+            border-radius: 8px;
+            padding: 0.5in;
+            margin-bottom: 2rem;
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        /* Summary Spreadsheet Table Styling */
+        .summary-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            border-bottom: 2px solid #0f172a;
+            padding-bottom: 12px;
+            margin-bottom: 20px;
+        }
+
+        .summary-title {
+            font-size: 22px;
+            font-weight: 800;
+            color: #0f172a;
+            margin: 0;
+            letter-spacing: -0.02em;
+        }
+
+        .summary-meta {
+            font-size: 12px;
+            color: #475569;
+            text-align: right;
+        }
+
+        .summary-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12.5px;
+        }
+
+        .summary-table th {
+            background-color: #f8fafc;
+            color: #0f172a;
+            font-weight: 700;
+            text-align: left;
+            padding: 10px 8px;
+            border-top: 1px solid #cbd5e1;
+            border-bottom: 2px solid #0f172a;
+            white-space: nowrap;
+        }
+
+        .summary-table td {
+            padding: 9px 8px;
+            border-bottom: 1px solid #e2e8f0;
+            color: #1e293b;
+            vertical-align: middle;
+        }
+
+        .summary-table tbody tr:hover {
+            background-color: #f8fafc;
+        }
+
+        .summary-table th.num,
+        .summary-table td.num {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .summary-table tr.summary-total-row td {
+            font-weight: 700;
+            background-color: #f1f5f9;
+            border-top: 2px solid #0f172a;
+            border-bottom: 2px solid #0f172a;
+            color: #0f172a;
+            padding-top: 11px;
+            padding-bottom: 11px;
+        }
+
+        /* =====================================================================
+           INVOICE STYLES (.t25569 + Bootstrap-like .row / .col-xs-* Grid)
+           ===================================================================== */
+        .t25569 {
+            font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-size: 12px;
+            line-height: 1.5;
+            color: #1e293b;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .t25569 *,
+        .t25569 *::before,
+        .t25569 *::after {
+            box-sizing: border-box;
+        }
+
+        .t25569 .row {
+            display: flex;
+            flex-wrap: wrap;
+            margin-left: -10px;
+            margin-right: -10px;
+            margin-bottom: 20px;
+            width: calc(100% + 20px);
+        }
+
+        .t25569 #header-row {
+            display: flex;
+            flex-wrap: wrap;
+            width: 100%;
+            align-items: flex-start;
+        }
+
+        .t25569 .col-xs-2,
+        .t25569 .col-xs-4,
+        .t25569 .col-xs-6,
+        .t25569 .col-xs-12 {
+            padding-left: 10px;
+            padding-right: 10px;
+            position: relative;
+        }
+
+        .t25569 .col-xs-2 { width: 16.666667%; }
+        .t25569 .col-xs-4 { width: 33.333333%; }
+        .t25569 .col-xs-6 { width: 50%; }
+        .t25569 .col-xs-12 { width: 100%; }
+
+        .t25569 .col-no-margin {
+            margin: 0;
+        }
+
+        .t25569 .template-title h1 {
+            font-size: 32px;
+            font-weight: 800;
+            color: #0f172a;
+            margin: 0 0 14px 0;
+            letter-spacing: -0.03em;
+            line-height: 1.1;
+        }
+
+        .t25569 .order-details {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            font-size: 12px;
+        }
+
+        .t25569 .order-details li {
+            display: flex;
+            margin-bottom: 3px;
+        }
+
+        .t25569 .order-details-title {
+            width: 105px;
+            font-weight: 600;
+            color: #475569;
+            flex-shrink: 0;
+        }
+
+        .t25569 .order-details-text {
+            color: #0f172a;
+        }
+
+        .t25569 .logo-wrapper {
+            text-align: right;
+            padding-top: 4px;
+        }
+
+        .t25569 .logo-wrapper svg.logo {
+            width: 220px;
+            max-width: 100%;
+            height: auto;
+            display: inline-block;
+        }
+
+        .t25569 .address-title {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #64748b;
+            padding-top: 2px;
+        }
+
+        .t25569 .address {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            font-size: 12px;
+            line-height: 1.45;
+            color: #0f172a;
+        }
+
+        .t25569 .address li {
+            min-height: 1px;
+        }
+
+        /* Tables inside Invoice */
+        .t25569 .table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 0;
+        }
+
+        .t25569 .text-center { text-align: center; }
+        .t25569 .text-right { text-align: right; }
+
+        .t25569 .order-table thead th {
+            background-color: #f8fafc;
+            border-top: 2px solid #0f172a;
+            border-bottom: 1px solid #cbd5e1;
+            padding: 9px 10px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #0f172a;
+            text-align: left;
+        }
+
+        .t25569 .order-table thead th.text-center { text-align: center; }
+        .t25569 .order-table thead th.text-right { text-align: right; }
+
+        .t25569 .order-table tbody td {
+            padding: 10px 10px;
+            border-bottom: 1px solid #e2e8f0;
+            vertical-align: top;
+            font-size: 12px;
+        }
+
+        .t25569 .line-item-description p {
+            margin: 0;
+        }
+
+        .t25569 .line-item-sku {
+            font-size: 11px;
+            color: #64748b;
+            margin-top: 2px !important;
+        }
+
+        .t25569 .line-item-qty,
+        .t25569 .line-item-price,
+        .t25569 .line-item-item-total {
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        /* Notes & Remittance */
+        .t25569 .notes {
+            font-size: 11.5px;
+            color: #334155;
+        }
+
+        .t25569 .notes-title {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #64748b;
+            margin-bottom: 4px;
+        }
+
+        .t25569 .notes-body {
+            line-height: 1.5;
+            white-space: pre-wrap;
+        }
+
+        .t25569 .half-margin-top {
+            margin-top: 14px;
+        }
+
+        .t25569 .half-margin-bottom {
+            margin-bottom: 8px;
+        }
+
+        /* Pricing Table */
+        .t25569 .pricing-table td {
+            padding: 6px 10px;
+            font-size: 12px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .t25569 .pricing-table-title {
+            font-weight: 600;
+            color: #475569;
+        }
+
+        .t25569 .pricing-table-text {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+            color: #0f172a;
+            white-space: nowrap;
+        }
+
+        .t25569 .pricing-table-total-row td {
+            border-top: 2px solid #0f172a;
+            border-bottom: 1px solid #cbd5e1;
+            font-size: 13.5px;
+            font-weight: 800;
+            color: #0f172a;
+            padding-top: 8px;
+            padding-bottom: 8px;
+        }
+
+        /* Footer */
+        .t25569 .thanks-text {
+            font-size: 13px;
+            font-weight: 700;
+            color: #0f172a;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 16px;
+        }
+
+        .t25569 .terms-text {
+            font-size: 11px;
+            color: #64748b;
+        }
+
+        /* Mobile tweaks for screen preview */
+        @media (max-width: 640px) {
+            .sheet {
+                padding: 1rem;
+                overflow-x: auto;
+            }
+            .t25569 {
+                min-width: 600px;
+            }
+        }
+
+        /* =====================================================================
+           PRINT STYLES (@media print)
+           ===================================================================== */
+        @page {
+            size: letter;
+            margin: 0.5in;
+        }
+
+        @media print {
+            body {
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+
+            .report-container {
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            .sheet {
+                background: #ffffff !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                width: 100% !important;
+            }
+
+            .page-break {
+                page-break-before: always !important;
+                break-before: page !important;
+            }
+
+            .t25569 {
+                min-width: 0 !important;
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top Control Panel (Hidden when printing) -->
+    <header class="no-print bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 py-4">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <!-- Brand & Title -->
+                <div class="flex items-center gap-3">
+                    <svg class="h-7 w-auto" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 266 50" role="img" aria-label="Piper Logo">
+                        <rect x="0" y="0" width="50" height="50" fill="#FF333A"></rect>
+                        <path d="M16.5 12.5h9.2c5.4 0 8.8 3.2 8.8 8.1 0 5-3.4 8.2-8.8 8.2h-4.1V37h-5.1V12.5zm8.7 11.7c2.6 0 4.1-1.3 4.1-3.6 0-2.2-1.5-3.5-4.1-3.5h-3.6v7.1h3.6z" fill="#FFFFFF"></path>
+                        <rect x="54" y="0" width="50" height="50" fill="#FFE000"></rect>
+                        <rect x="76.4" y="12.5" width="5.2" height="24.5" fill="#FFFFFF"></rect>
+                        <rect x="108" y="0" width="50" height="50" fill="#7ED348"></rect>
+                        <path d="M124.5 12.5h9.2c5.4 0 8.8 3.2 8.8 8.1 0 5-3.4 8.2-8.8 8.2h-4.1V37h-5.1V12.5zm8.7 11.7c2.6 0 4.1-1.3 4.1-3.6 0-2.2-1.5-3.5-4.1-3.5h-3.6v7.1h3.6z" fill="#FFFFFF"></path>
+                        <rect x="162" y="0" width="50" height="50" fill="#009EE2"></rect>
+                        <path d="M179.5 12.5h15.2v4.6h-10.1v5.3h8.9v4.5h-8.9v5.5h10.4V37h-15.5V12.5z" fill="#FFFFFF"></path>
+                        <rect x="216" y="0" width="50" height="50" fill="#FF333A"></rect>
+                        <path d="M232.2 12.5h9.5c5.3 0 8.6 3.1 8.6 7.8 0 3.5-1.9 6.1-4.9 7.2L251 37h-5.7l-4.9-8.8h-3.1V37h-5.1V12.5zm9.1 11.3c2.5 0 3.9-1.2 3.9-3.4 0-2.1-1.4-3.3-3.9-3.3h-4v6.7h4z" fill="#FFFFFF"></path>
+                    </svg>
+                    <div>
+                        <h1 class="text-base font-bold text-slate-900 leading-tight">ClassWallet Invoicing</h1>
+                        <p class="text-xs text-slate-500">Shopify CSV &rarr; Summary Grid &amp; Invoices</p>
+                    </div>
+                </div>
+
+                <!-- Controls -->
+                <div class="flex flex-wrap items-center gap-3">
+                    <!-- Discount % Input -->
+                    <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
+                        <label for="discountInput" class="text-xs font-semibold text-slate-700 whitespace-nowrap">Discount %</label>
+                        <input id="discountInput" type="number" min="0" max="100" step="0.1" value="15"
+                               class="w-16 text-sm font-semibold text-slate-900 bg-white border border-slate-300 rounded px-2 py-0.5 focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums">
+                        <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer ml-1 border-l border-slate-200 pl-2" style="display:none;">
+                            <input id="discountTotalCheckbox" type="checkbox" checked class="rounded text-blue-600 focus:ring-blue-500">
+                            <span>Apply to Total</span>
+                        </label>
+                    </div>
+
+                    <!-- Action Buttons 
+                    <button id="loadSampleBtn" type="button"
+                            class="px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition cursor-pointer">
+                        Load Sample Data
+                    </button>-->
+
+                    <button id="clearBtn" type="button"
+                            class="px-3 py-2 text-xs font-semibold text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-red-50 hover:text-red-700 hover:border-red-200 transition cursor-pointer">
+                        Clear
+                    </button>
+
+                    <button id="downloadCsvBtn" type="button" disabled
+                            class="px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                        </svg>
+                        Download CSV
+                    </button>
+
+                    <button id="printBtn" type="button"
+                            class="px-4 py-2 text-xs font-bold text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition shadow-sm flex items-center gap-1.5 cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                        </svg>
+                        Print / PDF
+                    </button>
+                </div>
+            </div>
+
+            <!-- Upload Dropzone Bar -->
+            <div id="dropzone" style="margin-top: 3rem; margin-bottom: 3rem;"
+                 class="mt-3 border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 transition hover:border-blue-400 hover:bg-blue-50/40 cursor-pointer">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-sm font-semibold text-slate-800">Drop your Shopify orders CSV here, or click to browse</p>
+                        <!--<p class="text-xs text-slate-500">Supports CSV exports with multiple line items per order and quoted notes.</p>-->
+                    </div>
+                </div>
+                <span id="statusBadge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-200 text-slate-700 whitespace-nowrap">
+                    No file loaded
+                </span>
+                <input id="csvFileInput" type="file" accept=".csv,text/csv" class="hidden">
+            </div>
+
+            <!-- Message Banner (replaces alert()) -->
+            <div id="messageBanner" class="hidden mt-3 px-4 py-2.5 rounded-lg text-xs font-medium flex items-center justify-between">
+                <span id="messageText"></span>
+                <button id="closeMessageBtn" type="button" class="ml-4 font-bold opacity-70 hover:opacity-100">&times;</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Report Output Container -->
+    <main class="report-container mt-6" id="reportRoot">
+        <!-- Empty State -->
+        <div id="emptyState" class="no-print sheet text-center py-16">
+            <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+            </div>
+            <h2 class="text-lg font-bold text-slate-800 mb-1">Ready to Generate Report</h2>
+            <p class="text-sm text-slate-500 max-w-md mx-auto mb-5" style="margin-bottom:3rem;"
+>
+                Upload a Shopify CSV export of ClassWallet orders above<!--, or load the sample dataset to preview the summary grid and print-ready invoices.-->
+            </p>
+            <!--
+            <button id="emptyLoadSampleBtn" type="button"
+                    class="px-4 py-2 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition cursor-pointer">
+                Load Sample Data
+            </button>-->
+            <a 
+            id="shopify-orders-link"
+            class="px-4 py-2 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition cursor-pointer"
+            href="https://admin.shopify.com/store/piper-llc/orders?query=tag%3A%22ClassWallet%22%20AND%20created_at%3A%3E%3D2026-12-01%20AND%20created_at%3A%3C%3D2026-12-31" target="_blank">Open ClassWallet orders for <span>MONTH</span> in Shopify</span>
+            </a>
+            <p class="text-sm text-slate-500 max-w-md mx-auto mb-5" style="margin-top:1rem">
+                Then, click <b>Export</b>, select <b>Plain SVG</b>, then click <b>Export Orders</b>.
+            </p>
+        </div>
+
+        <!-- Generated Pages Render Here -->
+        <div id="reportPages"></div>
+    </main>
+
+    <script>
+        (function () {
+            "use strict";
+
+            // Application State
+            let parsedOrders = [];
+
+            // DOM Elements
+            const dropzone = document.getElementById("dropzone");
+            const csvFileInput = document.getElementById("csvFileInput");
+            const discountInput = document.getElementById("discountInput");
+            const discountTotalCheckbox = document.getElementById("discountTotalCheckbox");
+            const loadSampleBtn = document.getElementById("loadSampleBtn");
+            const emptyLoadSampleBtn = document.getElementById("emptyLoadSampleBtn");
+            const clearBtn = document.getElementById("clearBtn");
+            const downloadCsvBtn = document.getElementById("downloadCsvBtn");
+            const printBtn = document.getElementById("printBtn");
+            const statusBadge = document.getElementById("statusBadge");
+            const emptyState = document.getElementById("emptyState");
+            const reportPages = document.getElementById("reportPages");
+            const messageBanner = document.getElementById("messageBanner");
+            const messageText = document.getElementById("messageText");
+            const closeMessageBtn = document.getElementById("closeMessageBtn");
+
+            /**
+             * Display an inline status banner message (never uses alert()).
+             */
+            function showMessage(text, type = "info") {
+                messageText.textContent = text;
+                messageBanner.className = "mt-3 px-4 py-2.5 rounded-lg text-xs font-medium flex items-center justify-between";
+                if (type === "error") {
+                    messageBanner.classList.add("bg-red-50", "text-red-800", "border", "border-red-200");
+                } else if (type === "success") {
+                    messageBanner.classList.add("bg-emerald-50", "text-emerald-800", "border", "border-emerald-200");
+                } else {
+                    messageBanner.classList.add("bg-blue-50", "text-blue-800", "border", "border-blue-200");
+                }
+            }
+
+            function hideMessage() {
+                messageBanner.classList.add("hidden");
+            }
+
+            /**
+             * Escape HTML to prevent XSS when inserting CSV text into the DOM.
+             */
+            function escapeHtml(str) {
+                if (str === null || str === undefined) return "";
+                return String(str)
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#39;");
+            }
+
+            /**
+             * Robust RFC 4180 CSV Parser in pure JS.
+             * Handles quoted fields, commas inside quotes, escaped quotes (""),
+             * and CRLF/LF newlines inside quoted fields.
+             */
+            function parseCSV(text) {
+                const rows = [];
+                let currentRow = [];
+                let currentField = "";
+                let inQuotes = false;
+
+                for (let i = 0; i < text.length; i++) {
+                    const char = text[i];
+                    const nextChar = text[i + 1];
+
+                    if (inQuotes) {
+                        if (char === '"') {
+                            if (nextChar === '"') {
+                                // Escaped quote
+                                currentField += '"';
+                                i++;
+                            } else {
+                                // End of quoted field
+                                inQuotes = false;
+                            }
+                        } else {
+                            currentField += char;
+                        }
+                    } else {
+                        if (char === '"') {
+                            inQuotes = true;
+                        } else if (char === ",") {
+                            currentRow.push(currentField);
+                            currentField = "";
+                        } else if (char === "\r" && nextChar === "\n") {
+                            currentRow.push(currentField);
+                            rows.push(currentRow);
+                            currentRow = [];
+                            currentField = "";
+                            i++;
+                        } else if (char === "\n" || char === "\r") {
+                            currentRow.push(currentField);
+                            rows.push(currentRow);
+                            currentRow = [];
+                            currentField = "";
+                        } else {
+                            currentField += char;
+                        }
+                    }
+                }
+
+                // Push last field/row if non-empty
+                if (currentField !== "" || currentRow.length > 0) {
+                    currentRow.push(currentField);
+                    rows.push(currentRow);
+                }
+
+                return rows;
+            }
+
+            /**
+             * Safely parse a currency string into a floating-point number.
+             */
+            function parseMoney(val) {
+                if (val === null || val === undefined) return 0;
+                const cleaned = String(val).replace(/[^0-9.-]/g, "");
+                const num = parseFloat(cleaned);
+                return isNaN(num) ? 0 : num;
+            }
+
+            /**
+             * Format a number as USD currency ($N.NN).
+             */
+            function formatMoney(num) {
+                const val = isNaN(num) ? 0 : num;
+                return "$" + val.toFixed(2);
+            }
+
+            /**
+             * Parse Shopify date strings (e.g., "2026-12-21 14:30:00 -0800" or "12/21/2026")
+             * into a JavaScript Date object safely.
+             */
+            function parseShopifyDate(dateStr) {
+                if (!dateStr) return null;
+                const trimmed = String(dateStr).trim();
+                if (!trimmed) return null;
+
+                // Try MM/DD/YYYY directly
+                const slashMatch = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+                if (slashMatch) {
+                    return new Date(parseInt(slashMatch[3], 10), parseInt(slashMatch[1], 10) - 1, parseInt(slashMatch[2], 10));
+                }
+
+                // Try YYYY-MM-DD (avoid timezone shift by extracting components)
+                const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
+                if (isoMatch) {
+                    return new Date(parseInt(isoMatch[1], 10), parseInt(isoMatch[2], 10) - 1, parseInt(isoMatch[3], 10));
+                }
+
+                const fallback = new Date(trimmed);
+                return isNaN(fallback.getTime()) ? null : fallback;
+            }
+
+            const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+            /**
+             * Format Date as D-Mmm (e.g., 21-Dec) for the Summary Grid.
+             */
+            function formatShortDate(dateObj) {
+                if (!dateObj) return "—";
+                return `${dateObj.getDate()}-${MONTHS_SHORT[dateObj.getMonth()]}`;
+            }
+
+            /**
+             * Format Date as MM/DD/YYYY (e.g., 12/21/2026) for the Invoice.
+             */
+            function formatInvoiceDate(dateObj) {
+                if (!dateObj) return "—";
+                const mm = String(dateObj.getMonth() + 1).padStart(2, "0");
+                const dd = String(dateObj.getDate()).padStart(2, "0");
+                const yyyy = dateObj.getFullYear();
+                return `${mm}/${dd}/${yyyy}`;
+            }
+
+            /**
+             * Extract ClassWallet PO number from Shopify order notes (e.g., #38356411).
+             */
+            function extractCwPo(notes) {
+                if (!notes) return "—";
+                const str = String(notes);
+                const hashMatch = str.match(/#\d+/);
+                if (hashMatch) return hashMatch[0];
+                const poMatch = str.match(/(?:PO|order)[:\s#]*(\d{5,})/i);
+                if (poMatch) return "#" + poMatch[1];
+                return "—";
+            }
+
+            /**
+             * Convert raw CSV rows into structured Order objects grouped by Shopify "Name".
+             */
+            function processShopifyRows(rows) {
+                if (!rows || rows.length < 2) {
+                    throw new Error("CSV file appears to be empty or missing a header row.");
+                }
+
+                const headers = rows[0].map(h => h.trim().replace(/^\uFEFF/, ""));
+                const colIndex = {};
+                headers.forEach((h, idx) => {
+                    colIndex[h] = idx;
+                });
+
+                const getCol = (row, name) => {
+                    const idx = colIndex[name];
+                    return idx !== undefined && idx < row.length ? row[idx].trim() : "";
+                };
+
+                if (colIndex["Name"] === undefined) {
+                    throw new Error('Could not find required "Name" column in CSV. Please upload a valid Shopify orders export.');
+                }
+
+                const ordersMap = new Map();
+
+                for (let i = 1; i < rows.length; i++) {
+                    const row = rows[i];
+                    if (row.length === 1 && row[0].trim() === "") continue;
+
+                    const orderName = getCol(row, "Name");
+                    if (!orderName) continue;
+
+                    if (!ordersMap.has(orderName)) {
+                        const rawDate = getCol(row, "Paid at") || getCol(row, "Created at");
+                        const parsedDate = parseShopifyDate(rawDate);
+                        const notes = getCol(row, "Notes");
+
+                        ordersMap.set(orderName, {
+                            name: orderName,
+                            paidAtShort: formatShortDate(parsedDate),
+                            invoiceDate: formatInvoiceDate(parsedDate),
+                            notes: notes,
+                            cwPo: extractCwPo(notes),
+                            email: getCol(row, "Email"),
+                            shippingMethod: getCol(row, "Shipping Method") || "Ground Advantage",
+                            paymentMethod: getCol(row, "Payment Method") || "Manual",
+                            subtotal: parseMoney(getCol(row, "Subtotal")),
+                            shipping: parseMoney(getCol(row, "Shipping")),
+                            total: parseMoney(getCol(row, "Total")),
+                            billing: {
+                                name: getCol(row, "Billing Name"),
+                                company: getCol(row, "Billing Company"),
+                                address1: getCol(row, "Billing Address1") || getCol(row, "Billing Street"),
+                                address2: getCol(row, "Billing Address2"),
+                                city: getCol(row, "Billing City"),
+                                province: getCol(row, "Billing Province"),
+                                zip: getCol(row, "Billing Zip")
+                            },
+                            shippingAddr: {
+                                name: getCol(row, "Shipping Name"),
+                                company: getCol(row, "Shipping Company"),
+                                address1: getCol(row, "Shipping Address1") || getCol(row, "Shipping Street"),
+                                address2: getCol(row, "Shipping Address2"),
+                                city: getCol(row, "Shipping City"),
+                                province: getCol(row, "Shipping Province"),
+                                zip: getCol(row, "Shipping Zip")
+                            },
+                            lineItems: []
+                        });
+                    }
+
+                    const order = ordersMap.get(orderName);
+                    const itemName = getCol(row, "Lineitem name");
+                    if (itemName) {
+                        const qty = parseFloat(getCol(row, "Lineitem quantity")) || 0;
+                        const price = parseMoney(getCol(row, "Lineitem price"));
+                        order.lineItems.push({
+                            name: itemName,
+                            sku: getCol(row, "Lineitem sku"),
+                            qty: qty,
+                            price: price,
+                            itemTotal: qty * price
+                        });
+                    }
+                }
+
+                return Array.from(ordersMap.values());
+            }
+
+            /**
+             * Build the formatted <li> elements for Bill To / Ship To addresses.
+             */
+            function renderAddressItems(addr) {
+                const lines = [];
+                lines.push(`<li>${escapeHtml(addr.name || " ")}</li>`);
+                if (addr.company) lines.push(`<li>${escapeHtml(addr.company)}</li>`);
+                if (addr.address1) lines.push(`<li>${escapeHtml(addr.address1)}</li>`);
+                if (addr.address2) lines.push(`<li>${escapeHtml(addr.address2)}</li>`);
+                const cityStateZip = [
+                    addr.city ? addr.city + (addr.province ? "," : "") : "",
+                    addr.province,
+                    addr.zip
+                ].filter(Boolean).join(" ");
+                if (cityStateZip) lines.push(`<li>${escapeHtml(cityStateZip)}</li>`);
+                return lines.join("");
+            }
+
+            /**
+             * Exact Piper inline SVG Logo markup.
+             */
+            const PIPER_SVG_LOGO = `
+                <svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 266 50" role="img" aria-label="Piper Logo">
+                    <!-- P (Red) -->
+                    <rect x="0" y="0" width="50" height="50" fill="#FF333A"></rect>
+                    <path d="M16.5 12.5h9.2c5.4 0 8.8 3.2 8.8 8.1 0 5-3.4 8.2-8.8 8.2h-4.1V37h-5.1V12.5zm8.7 11.7c2.6 0 4.1-1.3 4.1-3.6 0-2.2-1.5-3.5-4.1-3.5h-3.6v7.1h3.6z" fill="#FFFFFF"></path>
+                    <!-- I (Yellow) -->
+                    <rect x="54" y="0" width="50" height="50" fill="#FFE000"></rect>
+                    <rect x="76.4" y="12.5" width="5.2" height="24.5" fill="#FFFFFF"></rect>
+                    <!-- P (Green) -->
+                    <rect x="108" y="0" width="50" height="50" fill="#7ED348"></rect>
+                    <path d="M124.5 12.5h9.2c5.4 0 8.8 3.2 8.8 8.1 0 5-3.4 8.2-8.8 8.2h-4.1V37h-5.1V12.5zm8.7 11.7c2.6 0 4.1-1.3 4.1-3.6 0-2.2-1.5-3.5-4.1-3.5h-3.6v7.1h3.6z" fill="#FFFFFF"></path>
+                    <!-- E (Blue) -->
+                    <rect x="162" y="0" width="50" height="50" fill="#009EE2"></rect>
+                    <path d="M179.5 12.5h15.2v4.6h-10.1v5.3h8.9v4.5h-8.9v5.5h10.4V37h-15.5V12.5z" fill="#FFFFFF"></path>
+                    <!-- R (Red) -->
+                    <rect x="216" y="0" width="50" height="50" fill="#FF333A"></rect>
+                    <path d="M232.2 12.5h9.5c5.3 0 8.6 3.1 8.6 7.8 0 3.5-1.9 6.1-4.9 7.2L251 37h-5.7l-4.9-8.8h-3.1V37h-5.1V12.5zm9.1 11.3c2.5 0 3.9-1.2 3.9-3.4 0-2.1-1.4-3.3-3.9-3.3h-4v6.7h4z" fill="#FFFFFF"></path>
+                </svg>`;
+
+            /**
+             * Render the entire report: Page 1 (Summary Grid) + Subsequent Pages (Invoices).
+             */
+            function renderReport() {
+                if (parsedOrders.length === 0) {
+                    emptyState.classList.remove("hidden");
+                    reportPages.innerHTML = "";
+                    downloadCsvBtn.disabled = true;
+                    statusBadge.textContent = "No file loaded";
+                    statusBadge.className = "text-xs font-medium px-2.5 py-1 rounded-full bg-slate-200 text-slate-700 whitespace-nowrap";
+                    return;
+                }
+
+                emptyState.classList.add("hidden");
+                downloadCsvBtn.disabled = false;
+                statusBadge.textContent = `${parsedOrders.length} order${parsedOrders.length === 1 ? "" : "s"} loaded`;
+                statusBadge.className = "text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 whitespace-nowrap";
+
+                const rawDiscount = parseFloat(discountInput.value);
+                const discountPct = isNaN(rawDiscount) ? 0 : Math.max(0, Math.min(100, rawDiscount));
+                const discountFactor = 1 - (discountPct / 100);
+                const applyToTotal = discountTotalCheckbox.checked;
+
+                let sumSubtotal = 0;
+                let sumShipping = 0;
+                let sumTotal = 0;
+                let sumAfterDiscount = 0;
+
+                const summaryRowsHtml = parsedOrders.map(order => {
+                    const afterDiscount = applyToTotal
+                        ? (order.total * discountFactor)
+                        : (order.subtotal * discountFactor) + order.shipping;
+
+                    sumSubtotal += order.subtotal;
+                    sumShipping += order.shipping;
+                    sumTotal += order.total;
+                    sumAfterDiscount += afterDiscount;
+
+                    return `
+                        <tr>
+                            <td>${escapeHtml(order.name)}</td>
+                            <td>${escapeHtml(order.paidAtShort)}</td>
+                            <td>${escapeHtml(order.cwPo)}</td>
+                            <td class="num">${formatMoney(order.subtotal)}</td>
+                            <td class="num">${formatMoney(order.shipping)}</td>
+                            <td class="num">${formatMoney(order.total)}</td>
+                            <td class="num">${formatMoney(afterDiscount)}</td>
+                        </tr>
+                    `;
+                }).join("");
+
+                const summaryPageHtml = `
+                    <section class="sheet">
+                        <div class="summary-header">
+                            <div>
+                                <h1 class="summary-title">ClassWallet Orders Summary</h1>
+                                <p style="margin: 4px 0 0 0; font-size: 12px; color: #64748b;">
+                                    Play Piper, LLC &bull; Discount applied to: ${applyToTotal ? "Total" : "Subtotal only"} (${discountPct}%)
+                                </p>
+                            </div>
+                            <div class="summary-meta">
+                                <div><strong>${parsedOrders.length}</strong> Order${parsedOrders.length === 1 ? "" : "s"}</div>
+                                <div>Generated: ${formatInvoiceDate(new Date())}</div>
+                            </div>
+                        </div>
+                        <table class="summary-table">
+                            <thead>
+                                <tr>
+                                    <th>Invoice</th>
+                                    <th>Paid At</th>
+                                    <th>CW PO</th>
+                                    <th class="num">Subtotal</th>
+                                    <th class="num">Shipping</th>
+                                    <th class="num">Total</th>
+                                    <th class="num">After ${discountPct}% Discount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${summaryRowsHtml}
+                                <tr class="summary-total-row">
+                                    <td></td>
+                                    <td></td>
+                                    <td>Total</td>
+                                    <td class="num">${formatMoney(sumSubtotal)}</td>
+                                    <td class="num">${formatMoney(sumShipping)}</td>
+                                    <td class="num">${formatMoney(sumTotal)}</td>
+                                    <td class="num">${formatMoney(sumAfterDiscount)}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </section>
+                `;
+
+                const invoicesHtml = parsedOrders.map(order => {
+                    const lineItemsHtml = order.lineItems.map(item => `
+                        <tr>
+                            <td class="line-item-description">
+                                <p style="font-weight: 700;">${escapeHtml(item.name)}</p>
+                                ${item.sku ? `<p class="line-item-sku">${escapeHtml(item.sku)}</p>` : ""}
+                            </td>
+                            <td class="line-item-qty text-center">${escapeHtml(item.qty)}</td>
+                            <td class="line-item-price text-right">${formatMoney(item.price)}</td>
+                            <td class="line-item-item-total text-right">${formatMoney(item.itemTotal)}</td>
+                        </tr>
+                    `).join("");
+
+                    return `
+                        <section class="sheet page-break">
+                            <div class="t25569">
+                                <div class="row">
+                                    <div id="header-row">
+                                        <div class="col-xs-6">
+                                            <div class="template-title">
+                                                <h1 class="editable" data-key="template_type_name">Invoice</h1>
+                                            </div>
+                                            <ul class="order-details">
+                                                <li class="order-details-invoice">
+                                                    <span class="order-details-title editable" data-key="invoice_number">Invoice No.</span>
+                                                    <span class="order-details-text">${escapeHtml(order.name)}</span>
+                                                </li>
+                                                <li class="order-details-date">
+                                                    <span class="order-details-title editable" data-key="date">Invoice Date</span>
+                                                    <span class="order-details-text">${escapeHtml(order.invoiceDate)}</span>
+                                                </li>
+                                                <li class="order-details-terms">
+                                                    <span class="order-details-title editable" data-key="terms">Terms</span>
+                                                    <span class="order-details-text">Due on receipt</span>
+                                                </li>
+                                                <li class="order-details-due">
+                                                    <span class="order-details-title editable" data-key="due_date">Due Date</span>
+                                                    <span class="order-details-text order-details-due-value">${escapeHtml(order.invoiceDate)}</span>
+                                                </li>
+                                                <li class="order-details-payment">
+                                                    <span class="order-details-title editable" data-key="payment_method">Payment</span>
+                                                    <span class="order-details-text">${escapeHtml(order.paymentMethod)}</span>
+                                                </li>
+                                                <li class="order-details-shipping">
+                                                    <span class="order-details-title editable" data-key="shipping_method">Shipping</span>
+                                                    <span class="order-details-text">${escapeHtml(order.shippingMethod)}</span>
+                                                </li>
+                                                <li class="order-details-email">
+                                                    <span class="order-details-title editable" data-key="customer_email">Email</span>
+                                                    <span class="order-details-text">${escapeHtml(order.email)}</span>
+                                                </li>
+                                            </ul>
+                                        </div>
+                                        <div class="col-xs-6 col-no-margin">
+                                            <div class="logo-wrapper">
+                                                <a href="https://www.playpiper.com" target="_blank" rel="noopener noreferrer">
+                                                    ${PIPER_SVG_LOGO}
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-xs-2">
+                                        <div class="address-title bill-to-title editable" data-key="bill_to">Bill to</div>
+                                    </div>
+                                    <div class="col-xs-4">
+                                        <ul class="address">
+                                            ${renderAddressItems(order.billing)}
+                                        </ul>
+                                    </div>
+                                    <div class="col-xs-2">
+                                        <div class="address-title ship-to-title editable" data-key="ship_to">Ship to</div>
+                                    </div>
+                                    <div class="col-xs-4">
+                                        <ul class="address">
+                                            ${renderAddressItems(order.shippingAddr)}
+                                        </ul>
+                                    </div>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-xs-12 col-no-margin">
+                                        <table class="order-table table">
+                                            <thead>
+                                                <tr>
+                                                    <th class="order-table-title editable" data-key="item">Item Description</th>
+                                                    <th class="order-table-qty text-center editable" data-key="qty">Qty</th>
+                                                    <th class="order-table-price text-right editable" data-key="price">Price</th>
+                                                    <th class="order-table-item-total text-right editable" data-key="item_total">Item Total</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                ${lineItemsHtml}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-xs-6">
+                                        <div class="notes">
+                                            <div class="notes-title editable" data-key="notes">Notes</div>
+                                            <div class="notes-body">${escapeHtml(order.notes || "—")}</div>
+                                            <div class="notes-title half-margin-top">Remittance &amp; POs</div>
+                                            <div class="notes-body">Play Piper, LLC
+169 Broad St. S #29, Monmouth, OR 97361
+Email POs to sales@playpiper.com</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-xs-6 col-no-margin">
+                                        <table class="pricing-table table">
+                                            <tbody>
+                                                <tr>
+                                                    <td class="pricing-table-title editable" data-key="subtotal">Subtotal</td>
+                                                    <td class="pricing-table-text">${formatMoney(order.subtotal)}</td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="pricing-table-title editable" data-key="shipping">Shipping</td>
+                                                    <td class="pricing-table-text">${formatMoney(order.shipping)}</td>
+                                                </tr>
+                                                <tr class="pricing-table-total-row">
+                                                    <td class="pricing-table-title editable" data-key="total">Total</td>
+                                                    <td class="pricing-table-text">${formatMoney(order.total)}</td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="pricing-table-title">Total Paid</td>
+                                                    <td class="pricing-table-text">${formatMoney(order.total)}</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <div class="row" style="margin-bottom: 0;">
+                                    <div class="col-xs-12 col-no-margin">
+                                        <div class="thanks-text editable half-margin-bottom" data-key="thanks">Thank you for your business!</div>
+                                        <div class="terms-text editable">
+                                            Play Piper, LLC &bull; 169 Broad St. S #29, Monmouth, OR 97361 &bull; hi@playpiper.com &bull; www.playpiper.com
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+                    `;
+                }).join("");
+
+                reportPages.innerHTML = summaryPageHtml + invoicesHtml;
+            }
+
+            /**
+             * Properly escape a single value for RFC 4180 CSV output.
+             */
+            function escapeCsvField(val) {
+                const str = val === null || val === undefined ? "" : String(val);
+                if (/[",\r\n]/.test(str)) {
+                    return `"${str.replace(/"/g, '""')}"`;
+                }
+                return str;
+            }
+
+            /**
+             * Build filename as YEAR-MONTH_Piper_ClassWallet.csv for 1 month prior
+             * to the current export date, avoiding end-of-month rollover bugs.
+             */
+            function getExportCsvFilename() {
+                const now = new Date();
+                // Set day to 1 before subtracting a month to prevent rollover (e.g., Mar 31 -> Mar 3)
+                const reportDate = new Date(now.getFullYear(), now.getMonth(), 1);
+                reportDate.setMonth(reportDate.getMonth() - 1);
+                const year = reportDate.getFullYear();
+                const month = String(reportDate.getMonth() + 1).padStart(2, "0");
+                return `${year}-${month}_Piper_ClassWallet.csv`;
+            }
+
+            /**
+             * Export the Page 1 summary table as an RFC 4180 CSV download.
+             */
+            function downloadSummaryCsv() {
+                if (parsedOrders.length === 0) return;
+
+                const rawDiscount = parseFloat(discountInput.value);
+                const discountPct = isNaN(rawDiscount) ? 0 : Math.max(0, Math.min(100, rawDiscount));
+                const discountFactor = 1 - (discountPct / 100);
+                const applyToTotal = discountTotalCheckbox.checked;
+
+                const csvRows = [];
+                csvRows.push([
+                    "Invoice",
+                    "Paid At",
+                    "CW PO",
+                    "Subtotal",
+                    "Shipping",
+                    "Total",
+                    `After ${discountPct}% Discount`
+                ]);
+
+                let sumSubtotal = 0;
+                let sumShipping = 0;
+                let sumTotal = 0;
+                let sumAfterDiscount = 0;
+
+                parsedOrders.forEach(order => {
+                    const afterDiscount = applyToTotal
+                        ? (order.total * discountFactor)
+                        : (order.subtotal * discountFactor) + order.shipping;
+
+                    sumSubtotal += order.subtotal;
+                    sumShipping += order.shipping;
+                    sumTotal += order.total;
+                    sumAfterDiscount += afterDiscount;
+
+                    csvRows.push([
+                        order.name,
+                        order.paidAtShort,
+                        order.cwPo,
+                        formatMoney(order.subtotal),
+                        formatMoney(order.shipping),
+                        formatMoney(order.total),
+                        formatMoney(afterDiscount)
+                    ]);
+                });
+
+                csvRows.push([
+                    "",
+                    "",
+                    "Total",
+                    formatMoney(sumSubtotal),
+                    formatMoney(sumShipping),
+                    formatMoney(sumTotal),
+                    formatMoney(sumAfterDiscount)
+                ]);
+
+                const csvContent = csvRows
+                    .map(row => row.map(escapeCsvField).join(","))
+                    .join("\r\n");
+
+                const filename = getExportCsvFilename();
+                const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = filename;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+
+                showMessage(`Downloaded "${filename}".`, "success");
+            }
+
+            /**
+             * Handle reading a user-selected CSV file.
+             */
+            function handleFile(file) {
+                if (!file) return;
+                hideMessage();
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    try {
+                        const rows = parseCSV(e.target.result);
+                        parsedOrders = processShopifyRows(rows);
+                        renderReport();
+                        showMessage(`Successfully loaded ${parsedOrders.length} order(s) from "${file.name}".`, "success");
+                    } catch (err) {
+                        showMessage(err.message || "Failed to parse CSV file.", "error");
+                    }
+                };
+                reader.onerror = function () {
+                    showMessage("Error reading file. Please try again.", "error");
+                };
+                reader.readAsText(file);
+            }
+
+            /**
+             * Load built-in sample ClassWallet CSV data (including #37867).
+             */
+            function loadSampleData() {
+                hideMessage();
+                const sampleCSV = `Name,Email,Paid at,Subtotal,Shipping,Total,Shipping Method,Payment Method,Lineitem quantity,Lineitem name,Lineitem price,Lineitem sku,Billing Name,Billing Company,Billing Address1,Billing Address2,Billing City,Billing Province,Billing Zip,Shipping Name,Shipping Company,Shipping Address1,Shipping Address2,Shipping City,Shipping Province,Shipping Zip,Notes
+#37867,customername@gmail.com,2026-12-21 10:15:00 -0800,168.00,12.11,180.11,Ground Advantage,Manual,1,Piper Make Base Station,99.00,PMBS, ,ClassWallet,6100 Hollywood Blvd,Suite 409,Hollywood,FL,33024,First Last,Texas Education Agency,207 N Pat Cannon Ave,,Weslaco,TX,78596,"ClassWallet order #38356411 approved"
+#37867,,,,,,,,1,Piper Make Robotic Rover v2,69.00,PMW6-02,,,,,,,,,,,,,,,
+#37882,educator.smith@school.org,2026-12-22 14:40:00 -0800,299.00,14.50,313.50,Ground Advantage,Manual,1,Piper Computer Kit,299.00,PCK-V2, ,ClassWallet,6100 Hollywood Blvd,Suite 409,Hollywood,FL,33024,Jordan Smith,Arizona ESA,1420 E Cactus Rd,,Phoenix,AZ,85022,"ClassWallet order #38491022 approved"`;
+
+                try {
+                    const rows = parseCSV(sampleCSV);
+                    parsedOrders = processShopifyRows(rows);
+                    renderReport();
+                    showMessage("Sample data loaded (2 ClassWallet orders including #37867).", "success");
+                } catch (err) {
+                    showMessage("Failed to load sample data: " + err.message, "error");
+                }
+            }
+
+            // Event Listeners
+            dropzone.addEventListener("click", () => csvFileInput.click());
+            csvFileInput.addEventListener("change", (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    handleFile(e.target.files[0]);
+                }
+                csvFileInput.value = "";
+            });
+
+            dropzone.addEventListener("dragover", (e) => {
+                e.preventDefault();
+                dropzone.classList.add("border-blue-500", "bg-blue-50");
+            });
+
+            dropzone.addEventListener("dragleave", () => {
+                dropzone.classList.remove("border-blue-500", "bg-blue-50");
+            });
+
+            dropzone.addEventListener("drop", (e) => {
+                e.preventDefault();
+                dropzone.classList.remove("border-blue-500", "bg-blue-50");
+                if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+                    handleFile(e.dataTransfer.files[0]);
+                }
+            });
+
+            discountInput.addEventListener("input", renderReport);
+            discountTotalCheckbox.addEventListener("change", renderReport);
+            loadSampleBtn.addEventListener("click", loadSampleData);
+            emptyLoadSampleBtn.addEventListener("click", loadSampleData);
+            clearBtn.addEventListener("click", () => {
+                parsedOrders = [];
+                hideMessage();
+                renderReport();
+            });
+            downloadCsvBtn.addEventListener("click", downloadSummaryCsv);
+            printBtn.addEventListener("click", () => window.print());
+            closeMessageBtn.addEventListener("click", hideMessage);
+        })();
+
+        let currentYear = new Date().getFullYear();
+        let lastMonth = new Date().getMonth();
+        if (lastMonth == 0) { lastMonth = 12; }
+        if (lastMonth == 12) { currentYear--; }
+
+        const isLeapYear = (year) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+        const ldotm = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][lastMonth - 1];
+
+        document.getElementById('shopify-orders-link').href += `%20AND%20created_at%3A%3E%3D${currentYear}-${lastMonth}-01%20AND%20created_at%3A%3C%3D${currentYear}-${lastMonth}-${ldotm}`;
+
+    </script>
+</body>
+</html>
